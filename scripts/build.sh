@@ -3,10 +3,12 @@
 set -eu
 cd "$(dirname "$0")/.."
 
-FILES="manifest.json background.js hotkeys.js palette.html palette.css palette.js icons"
+FILES="manifest.json LICENSE background.js hotkeys.js palette.html palette.css palette.js icons"
 
 for f in background.js hotkeys.js palette.js; do node --check "$f"; done
 VERSION=$(node -p "require('./manifest.json').version")
+PKG_VERSION=$(node -p "require('./package.json').version")
+[ "$VERSION" = "$PKG_VERSION" ] || { echo "version mismatch: manifest $VERSION, package.json $PKG_VERSION" >&2; exit 1; }
 
 mkdir -p dist
 OUT="dist/superpalette-$VERSION.zip"

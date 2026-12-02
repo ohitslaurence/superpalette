@@ -1,56 +1,118 @@
 # SuperPalette
 
-Keyboard-first command palette for Helium (works in any Chromium browser). No build step, no deps.
+A fast, keyboard-first command palette for your browser. Search and switch tabs, bookmarks and
+history, and run browser commands without touching the mouse.
 
-Inspired by [Superhuman](https://superhuman.com): everything one keystroke away. ⌘K to jump anywhere, ⇧3 to close a tab like archiving an email.
+Inspired by [Superhuman](https://superhuman.com): everything is one keystroke away. ⌘K jumps
+anywhere, and ⇧3 closes a tab the way it archives an email.
+
+Built for [Helium](https://helium.computer). Works in any Chromium browser (Chrome, Arc, Brave, Edge).
+
+![SuperPalette searching tabs, bookmarks and commands](docs/screenshot.png)
+
+- **Instant.** Opens in ~30–50ms, re-ranks in ~5ms per keystroke.
+- **Grouped results.** Tabs → Bookmarks → Commands → History → Recently Closed → Web.
+- **Fuzzy search** across titles and URLs, with recently used tabs first.
+- **Tab triage.** Close tabs from the list, or close the current one from any page.
+- **Private.** No network requests, no analytics, nothing leaves your browser.
+- **Tiny.** Plain JavaScript, no dependencies, no build step (~24KB).
 
 ## Install
 
-1. Open `helium://extensions` (or `chrome://extensions`)
-2. Enable **Developer mode**
-3. **Load unpacked** → select this folder
-4. Press **⌘K** (Ctrl+Shift+K on Windows/Linux), or click the toolbar icon
+SuperPalette isn't on the Chrome Web Store yet, so you load it as an unpacked extension.
 
-Change the shortcut at `chrome://extensions/shortcuts` (or run the "Change SuperPalette Shortcut" command).
+### Download a release (easiest)
 
-## Use
+1. Download `superpalette-<version>.zip` from the
+   [latest release](https://github.com/ohitslaurence/superpalette/releases/latest).
+2. Unzip it. Keep the folder somewhere permanent: the browser loads it from there.
+3. Open `helium://extensions` (or `chrome://extensions`).
+4. Turn on **Developer mode** (top right).
+5. Click **Load unpacked** and select the unzipped folder.
+6. Press **⌘K** (Ctrl+Shift+K on Windows/Linux).
+
+To update, download the new zip, replace the folder's contents, and click the reload icon on
+the extension's card.
+
+### From source
+
+```sh
+git clone https://github.com/ohitslaurence/superpalette.git
+```
+
+Then follow steps 3–6 above, selecting the cloned folder. Update with `git pull` and reload.
+
+### Shortcut
+
+Change the shortcut at `chrome://extensions/shortcuts`, or run **Change SuperPalette Shortcut**
+from the palette. If ⌘K doesn't open it, another extension has probably claimed it; set it there.
+
+## Keys
 
 | Key | Action |
 | --- | --- |
-| type | fuzzy search tabs, bookmarks, history, commands |
+| type | fuzzy search tabs, bookmarks, history and commands |
 | ↑ ↓ / Ctrl+N/P / Ctrl+J/K | move |
 | ↵ | open (switches to the tab if the URL is already open) |
-| ⌘↵ | open in current tab |
-| ⇧↵ | open in new window |
-| ⌘⌫ | close the selected tab row (palette stays open) |
-| ⇧3 (`#`, empty query) or ⌘⇧⌫ | close the tab you're on, jump to previous tab (Superhuman-style) |
+| ⌘↵ | open in the current tab |
+| ⇧↵ | open in a new window |
+| ⌘⌫ | close the selected tab (palette stays open) |
+| ⇧3 (empty query) or ⌘⇧⌫ | close the current tab and jump back to the previous one |
 | ⇥ / ⇧⇥ | cycle filter: All · Tabs · Bookmarks · History · Commands |
 | `@` `*` `!` `>` | filter prefix: tabs, bookmarks, history, commands |
 | esc | clear query → reset filter → close |
 
-**Anywhere on a page (palette closed):** ⇧3 closes the current tab and jumps to the previous one, Superhuman-style.
-Ignored while typing in a text field or when the site uses `#` itself (e.g. Gmail). Not available on `helium://` pages or the new tab page.
+With an empty query, recently used tabs come first, so **⌘K ↵** jumps back to your previous tab.
+Typing a domain (`github.com`) offers to open it; anything else falls back to a web search with
+your default search engine.
 
-Empty query shows most-recently-used tabs first, so **⌘K ↵** jumps back to the previous tab.
-Results are grouped: Tabs → Bookmarks → Commands → History → Recently Closed → Web.
-Typing a domain (`github.com`) offers "Open URL"; anything else falls back to a web search.
+### ⇧3 anywhere
+
+With the palette closed, ⇧3 on any web page closes the current tab and jumps to the previous one.
+It stays out of the way when you're typing in a text field, and when the site already uses `#`
+itself (Gmail, for example). It doesn't work on browser pages (`helium://`, `chrome://`, the new
+tab page).
+
+### Commands
+
+New tab/window/incognito window, reopen closed tab, close tab, duplicate, reload, hard reload,
+back, forward, move tab to new window, pin/unpin, mute/unmute, close other tabs, close tabs to
+the right, close duplicate tabs, merge all windows, copy URL, copy as Markdown link, and shortcuts
+to history, downloads, bookmarks, extensions and settings.
+
+## Privacy and permissions
+
+SuperPalette makes no network requests and collects nothing. Everything runs locally.
+
+| Permission | Why |
+| --- | --- |
+| `tabs`, `bookmarks`, `history`, `sessions` | search tabs, bookmarks, history and recently closed tabs |
+| `search` | run web searches with your default search engine |
+| `favicon` | show site icons |
+| `scripting`, `activeTab`, access to all sites | draw the palette over the current page, and the ⇧3 shortcut |
+| `storage` | remember the palette's size so it opens without a jump |
 
 ## How it works
 
-- Normal pages: an isolated, transparent iframe overlay is injected into the current tab.
-- Needs "Site access: On all sites" (granted by default for unpacked extensions).
-- Restricted pages (new tab page, `helium://` / `chrome://` pages, Web Store) can't be injected,
-  so the palette opens as a small popup window instead.
+On a normal page, a small isolated iframe is injected over the current tab. Browser pages (the new
+tab page, `helium://` / `chrome://` pages, the Web Store) can't be injected, so there the palette
+opens as a small popup window instead.
 
 ## Development
 
 ```sh
-npm test            # e2e: headless Helium + the extension, ~30s (BROWSER_BIN to override)
-npm run build       # dist/superpalette-<version>.zip
-EXT_DIR=dir npm test  # run the tests against an unzipped build
+npm test               # end-to-end tests in headless Helium, ~30s
+npm run build          # dist/superpalette-<version>.zip
+BROWSER_BIN=/path/to/chromium npm test   # use another Chromium browser
+EXT_DIR=dir npm test   # test an unzipped build
 ```
 
-No dependencies, no bundler — the folder *is* the extension. After editing, hit reload on
-the extension card in `helium://extensions`.
+No dependencies, no bundler: the folder *is* the extension. Needs Node 22+ for the tests.
+After editing, click reload on the extension card.
 
-Release: bump `version` in `manifest.json`, `npm test`, `npm run build`, upload the zip.
+Release: bump `version` in `manifest.json` and `package.json`, run `npm test` and `npm run build`, then attach the
+zip to a GitHub release.
+
+## License
+
+[MIT](LICENSE)

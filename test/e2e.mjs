@@ -32,7 +32,7 @@ const url = (path) => ORIGIN + path;
 
 // ---------- browser ----------
 
-const profile = await mkdtemp(join(tmpdir(), 'palette-e2e-'));
+const profile = await mkdtemp(join(tmpdir(), 'superpalette-e2e-'));
 const browser = spawn(BIN, [
   '--headless=new',
   `--user-data-dir=${profile}`,
