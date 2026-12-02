@@ -39,3 +39,16 @@ Typing a domain (`github.com`) offers "Open URL"; anything else falls back to a 
 - Needs "Site access: On all sites" (granted by default for unpacked extensions).
 - Restricted pages (new tab page, `helium://` / `chrome://` pages, Web Store) can't be injected,
   so the palette opens as a small popup window instead.
+
+## Development
+
+```sh
+npm test            # e2e: headless Helium + the extension, ~30s (BROWSER_BIN to override)
+npm run build       # dist/palette-<version>.zip
+EXT_DIR=dir npm test  # run the tests against an unzipped build
+```
+
+No dependencies, no bundler — the folder *is* the extension. After editing, hit reload on
+the extension card in `helium://extensions`.
+
+Release: bump `version` in `manifest.json`, `npm test`, `npm run build`, upload the zip.
