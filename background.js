@@ -1,8 +1,16 @@
-// Palette — background service worker.
+// SuperPalette — background service worker.
 // Opens the palette (overlay iframe, or popup window on restricted pages) and runs actions.
 
 const POPUP_W = 680;
 const POPUP_H = 520;
+const DEFAULT_HEIGHT = 172;
+
+// Last panel height (reported by the palette) so the overlay opens at its final size.
+let lastHeight = DEFAULT_HEIGHT;
+chrome.storage.session.get('panelHeight').then((v) => { lastHeight = v.panelHeight || DEFAULT_HEIGHT; });
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === 'session' && changes.panelHeight) lastHeight = changes.panelHeight.newValue;
+});
 let paletteWindowId = null;
 
 chrome.commands.onCommand.addListener((command, tab) => {
@@ -32,7 +40,7 @@ async function openPalette(tab) {
     await chrome.scripting.executeScript({
       target: { tabId: tab.id },
       func: toggleOverlay,
-      args: [chrome.runtime.getURL(`palette.html?mode=overlay&${qs}`)],
+      args: [chrome.runtime.getURL(`palette.html?mode=overlay&${qs}`), lastHeight],
     });
   } catch (err) {
     console.warn('[palette] overlay not allowed here, using popup window:', tab.url, err?.message);
@@ -62,7 +70,7 @@ async function openPopup(tab, qs) {
 // Injected into the page. Must be self-contained.
 // The iframe is sized to the panel only (never full-screen transparent): Chrome paints an opaque
 // white canvas behind iframes whose color-scheme differs from the page's (e.g. dark GitHub).
-function toggleOverlay(src) {
+function toggleOverlay(src, initialHeight) {
   const ID = '__palette_overlay__';
   const existing = document.getElementById(ID);
   if (existing) {
@@ -77,16 +85,16 @@ function toggleOverlay(src) {
   root.setAttribute('style', css({
     all: 'initial', position: 'fixed', inset: '0', 'z-index': '2147483647', display: 'block',
     background: dark ? 'rgba(0,0,0,0.42)' : 'rgba(12,12,16,0.18)',
-    opacity: '0', transition: 'opacity 120ms ease-out',
   }));
 
   const maxH = () => Math.min(540, Math.round(innerHeight * 0.76));
+  const clampH = (h) => `${Math.min(Math.ceil(h), maxH())}px`;
   const frame = document.createElement('iframe');
   frame.src = src;
   frame.allow = 'clipboard-write';
   frame.setAttribute('style', css({
     all: 'initial', position: 'absolute', top: '14vh', left: '50%', transform: 'translateX(-50%)',
-    width: 'min(680px, calc(100vw - 32px))', height: '172px', border: '0', margin: '0', padding: '0',
+    width: 'min(680px, calc(100vw - 32px))', height: clampH(initialHeight), border: '0', margin: '0', padding: '0',
     display: 'block', 'border-radius': '16px', overflow: 'hidden', 'color-scheme': 'light dark',
     background: dark ? '#1a1a1e' : '#ffffff',
     'box-shadow': dark
@@ -120,7 +128,7 @@ function toggleOverlay(src) {
     if (e.data?.type === 'palette:close') remove();
     if (e.data?.type === 'palette:focus') focusFrame();
     if (e.data?.type === 'palette:height') {
-      frame.style.setProperty('height', `${Math.min(Math.ceil(e.data.height), maxH())}px`, 'important');
+      frame.style.setProperty('height', clampH(e.data.height), 'important');
     }
   };
   window.addEventListener('message', onMessage, true);
@@ -129,7 +137,6 @@ function toggleOverlay(src) {
   });
   frame.addEventListener('load', focusFrame);
   document.documentElement.appendChild(root);
-  requestAnimationFrame(() => root.style.setProperty('opacity', '1', 'important'));
   focusFrame();
 }
 

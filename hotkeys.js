@@ -1,4 +1,4 @@
-// Palette — page hotkeys (content script).
+// SuperPalette — page hotkeys (content script).
 // ⇧3 (Superhuman "#"): close the current tab and jump back to the previously used tab.
 // Ignored while typing in a text field, and when the site already handled the key itself.
 (() => {

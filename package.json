@@ -1,0 +1,19 @@
+{
+  "name": "superpalette",
+  "version": "1.0.0",
+  "description": "Superhuman-style, keyboard-first command palette for Helium and other Chromium browsers.",
+  "private": true,
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ohitslaurence/superpalette.git"
+  },
+  "type": "module",
+  "scripts": {
+    "test": "node test/e2e.mjs",
+    "build": "sh scripts/build.sh"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}
