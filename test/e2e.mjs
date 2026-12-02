@@ -11,7 +11,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import assert from 'node:assert/strict';
 
-const EXT = resolve(import.meta.dirname, '..');
+const EXT = resolve(process.env.EXT_DIR || resolve(import.meta.dirname, '..'));
 const BIN = process.env.BROWSER_BIN || '/Applications/Helium.app/Contents/MacOS/Helium';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
