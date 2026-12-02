@@ -1,0 +1,12 @@
+{
+  "name": "palette",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node test/e2e.mjs",
+    "build": "sh scripts/build.sh"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}
