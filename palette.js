@@ -462,6 +462,7 @@ function rowEl(item, i) {
     const img = new Image();
     img.src = item.icon;
     img.alt = '';
+    img.decoding = 'async';
     img.onerror = () => img.replaceWith(icon('globe'));
     ico.append(img);
   } else {
@@ -546,7 +547,13 @@ function postHeight() {
     h += child === listEl ? listEl.scrollHeight : child.offsetHeight;
   }
   parent.postMessage({ type: 'palette:height', height: h }, '*');
+  // Remember the opening view's height so the next open starts at the right size.
+  if (!input.value.trim() && state.scope === 'all' && h !== lastPosted) {
+    lastPosted = h;
+    chrome.storage.session.set({ panelHeight: h }).catch(() => {});
+  }
 }
+let lastPosted = 0;
 
 function select(i, scroll = true) {
   const n = state.results.length;
@@ -756,9 +763,12 @@ window.addEventListener('blur', () => { if (MODE === 'overlay' && !closing) setT
   renderScopes();
   renderFooter();
   grabFocus();
-  await loadTabs();
+  // Everything the opening view shows, in one render (no reflow as sources trickle in).
+  await Promise.all([loadTabs(), loadClosed().catch((err) => console.warn('[palette]', err))]);
   render();
-  const loaders = [loadBookmarks(), loadHistory(), loadClosed()].map((p) =>
-    p.then(() => render(selectedKey())).catch((err) => console.warn('[palette]', err)));
-  await Promise.all(loaders);
+  // Bookmarks and history only matter once you type; re-render only if you already have.
+  for (const p of [loadBookmarks(), loadHistory()]) {
+    p.then(() => { if (input.value.trim()) render(selectedKey()); })
+      .catch((err) => console.warn('[palette]', err));
+  }
 })();

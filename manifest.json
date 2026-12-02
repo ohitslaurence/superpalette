@@ -12,7 +12,8 @@
     "history",
     "sessions",
     "search",
-    "favicon"
+    "favicon",
+    "storage"
   ],
   "host_permissions": ["<all_urls>"],
   "background": {

@@ -227,6 +227,23 @@ test('restricted pages fall back to a popup window', async () => {
   await sw.ev(`chrome.windows.getAll({windowTypes:['popup']}).then(ws=>Promise.all(ws.map(w=>chrome.windows.remove(w.id))))`);
 });
 
+test('reopening starts at the final panel height (no jump)', async () => {
+  await resetTabs();
+  const p = await page('/alpha');
+  const frameH = () => p.ev(`document.querySelector('#__palette_overlay__ iframe')?.style.height`);
+  await openPalette('/alpha');
+  await sleep(300);
+  const settled = await frameH();
+  await p.ev(`document.getElementById('__palette_overlay__').remove()`);
+  // Watch the iframe height from the moment it is inserted.
+  await p.ev(`window.__heights=[];new MutationObserver(()=>{const f=document.querySelector('#__palette_overlay__ iframe');if(f&&__heights.at(-1)!==f.style.height)__heights.push(f.style.height)}).observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['style']})`);
+  await openPalette('/alpha');
+  await sleep(300);
+  const seen = await p.ev('window.__heights');
+  assert.deepEqual(seen, [settled], `heights over time: ${seen.join(' → ')}`);
+  await key(p, KEYS.esc);
+});
+
 test('performance: warm open renders within 150ms, keystroke re-rank within 16ms', async () => {
   await resetTabs();
   await sw.ev(`(async()=>{const P=[];for(let i=0;i<1500;i++)P.push(chrome.history.addUrl({url:'https://site'+(i%200)+'.test/p/'+i}));await Promise.all(P);
