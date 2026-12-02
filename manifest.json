@@ -1,13 +1,14 @@
 {
   "manifest_version": 3,
   "name": "SuperPalette",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Superhuman-style, keyboard-first command palette for tabs, bookmarks, history and browser commands.",
   "minimum_chrome_version": "121",
   "permissions": [
     "activeTab",
     "scripting",
     "tabs",
+    "tabGroups",
     "bookmarks",
     "history",
     "sessions",
@@ -15,9 +16,15 @@
     "favicon",
     "storage"
   ],
-  "host_permissions": ["<all_urls>"],
+  "host_permissions": [
+    "<all_urls>"
+  ],
   "background": {
     "service_worker": "background.js"
+  },
+  "options_ui": {
+    "page": "options.html",
+    "open_in_tab": true
   },
   "action": {
     "default_title": "Open SuperPalette",
@@ -43,16 +50,24 @@
   },
   "content_scripts": [
     {
-      "matches": ["<all_urls>"],
-      "js": ["hotkeys.js"],
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "hotkeys.js"
+      ],
       "run_at": "document_start",
       "all_frames": true
     }
   ],
   "web_accessible_resources": [
     {
-      "resources": ["palette.html"],
-      "matches": ["<all_urls>"]
+      "resources": [
+        "palette.html"
+      ],
+      "matches": [
+        "<all_urls>"
+      ]
     }
   ]
 }
