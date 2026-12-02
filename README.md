@@ -14,6 +14,7 @@ Built for [Helium](https://helium.computer). Works in any Chromium browser (Chro
 - **Grouped results.** Tabs → Bookmarks → Commands → History → Recently Closed → Web.
 - **Fuzzy search** across titles and URLs, with recently used tabs first.
 - **Tab triage.** Close tabs from the list, or close the current one from any page.
+- **Automatic tab groups.** Rules like "GitHub Actions pages go in *Actions*" sort tabs as you browse.
 - **Private.** No network requests, no analytics, nothing leaves your browser.
 - **Tiny.** Plain JavaScript, no dependencies, no build step (~24KB).
 
@@ -73,11 +74,33 @@ It stays out of the way when you're typing in a text field, and when the site al
 itself (Gmail, for example). It doesn't work on browser pages (`helium://`, `chrome://`, the new
 tab page).
 
+## Tab groups
+
+Open the settings page (**SuperPalette Settings** in the palette, or right-click the toolbar icon →
+**Options**) and add rules. Each rule is a group name, a colour and one or more URL patterns:
+
+| Group | Patterns |
+| --- | --- |
+| Actions | `github.com/*/*/actions` |
+| PRs | `github.com/*/*/pull`, `github.com/*/*/pulls` |
+
+Any tab whose address matches moves into that group in its window, created when needed. When you
+navigate it somewhere else, it leaves again. Groups you make yourself are never touched. `*` matches
+one part of the path, `**` matches anything, and a pattern covers everything below it, so
+`github.com/*/*/actions` matches `github.com/acme/web/actions/runs/42`. Presets for GitHub Actions,
+PRs and Issues are one click away, and there's a box to test a URL against your rules.
+
+In the palette:
+
+- Typing a group's name finds the group (↵ jumps to it) and every tab in it.
+- Bookmark folders show up next to bookmarks; ↵ opens the whole folder as one tab group.
+- **Group Tabs by Rules** sorts tabs that were already open; **Remove Tab from Group** ungroups the current tab.
+
 ### Commands
 
 New tab/window/incognito window, reopen closed tab, close tab, duplicate, reload, hard reload,
 back, forward, move tab to new window, pin/unpin, mute/unmute, close other tabs, close tabs to
-the right, close duplicate tabs, merge all windows, copy URL, copy as Markdown link, and shortcuts
+the right, close duplicate tabs, merge all windows, group tabs by rules, remove tab from group, copy URL, copy as Markdown link, and shortcuts
 to history, downloads, bookmarks, extensions and settings.
 
 ## Privacy and permissions
@@ -87,10 +110,11 @@ SuperPalette makes no network requests and collects nothing. Everything runs loc
 | Permission | Why |
 | --- | --- |
 | `tabs`, `bookmarks`, `history`, `sessions` | search tabs, bookmarks, history and recently closed tabs |
+| `tabGroups` | sort tabs into groups by your rules, and find groups |
 | `search` | run web searches with your default search engine |
 | `favicon` | show site icons |
 | `scripting`, `activeTab`, access to all sites | draw the palette over the current page, and the ⇧3 shortcut |
-| `storage` | remember the palette's size so it opens without a jump |
+| `storage` | save your settings, and remember the palette's size so it opens without a jump |
 
 ## How it works
 
@@ -101,7 +125,7 @@ opens as a small popup window instead.
 ## Development
 
 ```sh
-npm test               # end-to-end tests in headless Helium, ~30s
+npm test               # end-to-end tests in headless Helium, ~40s
 npm run build          # dist/superpalette-<version>.zip
 BROWSER_BIN=/path/to/chromium npm test   # use another Chromium browser
 EXT_DIR=dir npm test   # test an unzipped build
