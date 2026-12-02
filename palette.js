@@ -26,6 +26,8 @@ const PREFIXES = Object.fromEntries(SCOPES.filter((s) => s.prefix).map((s) => [s
 
 const KIND = {
   tab: { tag: 'Tab', action: 'Switch to Tab', boost: 18 },
+  group: { tag: 'Tab Group', action: 'Switch to Group', boost: 16 },
+  folder: { tag: 'Folder', action: 'Open as Group', boost: 8 },
   command: { tag: 'Command', action: 'Run', boost: 12 },
   bookmark: { tag: 'Bookmark', action: 'Open', boost: 10 },
   closed: { tag: 'Recently Closed', action: 'Reopen', boost: 4 },
@@ -49,6 +51,9 @@ const COMMANDS = [
   { id: 'go-forward', title: 'Go Forward', icon: 'right', keys: 'next history' },
   { id: 'copy-url', title: 'Copy URL', icon: 'link', local: true, keys: 'clipboard address link' },
   { id: 'copy-markdown', title: 'Copy as Markdown Link', icon: 'link', local: true, keys: 'clipboard md' },
+  { id: 'group-tabs-now', title: 'Group Tabs by Rules', icon: 'layers', keys: 'tab groups organize sort tidy' },
+  { id: 'ungroup-tab', title: 'Remove Tab from Group', icon: 'x', keys: 'ungroup tab group' },
+  { id: 'extension-settings', title: 'SuperPalette Settings', icon: 'settings', keys: 'preferences options rules tab groups' },
   { id: 'move-to-new-window', title: 'Move Tab to New Window', icon: 'external', keys: 'detach pop out' },
   { id: 'merge-windows', title: 'Merge All Windows', icon: 'layers', keys: 'combine gather join' },
   { id: 'close-other-tabs', title: 'Close Other Tabs', icon: 'x', keys: 'only' },
@@ -86,6 +91,7 @@ const ICONS = {
   settings: '<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>',
   globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
   search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+  folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
   windowSmall: '<rect x="3" y="4" width="18" height="16" rx="2"/>',
 };
 
@@ -95,8 +101,10 @@ const state = {
   scope: 'all',
   originTab: null,
   tabs: [],
+  groups: [],
   commands: [],
   bookmarks: [],
+  folders: [],
   historyMap: new Map(),
   history: [],
   closed: [],
@@ -127,6 +135,8 @@ function icon(name) {
 }
 
 const kbd = (k) => el('kbd', {}, k);
+const groupDot = (color, size = '') =>
+  el('span', { class: `dot ${size}`, style: `--dot:${SP.COLORS[color] || SP.COLORS.grey}` });
 const favicon = (url) =>
   `${chrome.runtime.getURL('/_favicon/')}?pageUrl=${encodeURIComponent(url)}&size=32`;
 const prettyUrl = (url = '') =>
@@ -195,27 +205,50 @@ function match(item, tokens) {
 // ---------- data ----------
 
 async function loadTabs() {
-  const [tabs, wins] = await Promise.all([
+  const [tabs, wins, groups] = await Promise.all([
     chrome.tabs.query({ windowType: 'normal' }),
     chrome.windows.getAll({ windowTypes: ['normal'] }),
+    chrome.tabGroups.query({}),
   ]);
   const winNo = new Map(wins.map((w, i) => [w.id, i + 1]));
   const multi = wins.length > 1;
+  const groupById = new Map(groups.map((g) => [g.id, g]));
   state.originTab = tabs.find((t) => t.id === ORIGIN_TAB) || null;
   tabs.sort((a, b) => (b.lastAccessed || 0) - (a.lastAccessed || 0));
-  state.tabs = tabs.map((t, rank) => ({
-    kind: 'tab',
-    key: `tab:${t.id}`,
-    title: t.title || prettyUrl(t.url),
-    url: t.url,
-    urlText: prettyUrl(t.url),
-    sub: prettyUrl(t.url),
-    icon: t.favIconUrl && /^(https?|data):/.test(t.favIconUrl) ? t.favIconUrl : favicon(t.url),
-    tab: t,
-    rank,
-    current: t.id === ORIGIN_TAB,
-    window: multi ? `Window ${winNo.get(t.windowId)}` : null,
-  }));
+  for (const t of tabs) t.url ||= t.pendingUrl || ''; // still loading its first page
+  state.tabs = tabs.map((t, rank) => {
+    const group = groupById.get(t.groupId) || null;
+    return {
+      kind: 'tab',
+      key: `tab:${t.id}`,
+      title: t.title || prettyUrl(t.url),
+      url: t.url,
+      urlText: prettyUrl(t.url),
+      sub: prettyUrl(t.url),
+      extra: group?.title || '',
+      icon: t.favIconUrl && /^(https?|data):/.test(t.favIconUrl) ? t.favIconUrl : favicon(t.url),
+      tab: t,
+      group,
+      rank,
+      current: t.id === ORIGIN_TAB,
+      window: multi ? `Window ${winNo.get(t.windowId)}` : null,
+    };
+  });
+  state.groups = groups.map((g) => {
+    const members = state.tabs.filter((t) => t.tab.groupId === g.id);
+    const n = members.length;
+    return {
+      kind: 'group',
+      key: `group:${g.id}`,
+      title: g.title || 'Unnamed group',
+      sub: [`${n} tab${n === 1 ? '' : 's'}`, g.collapsed ? 'collapsed' : '', multi ? `Window ${winNo.get(g.windowId)}` : '']
+        .filter(Boolean).join('  ·  '),
+      extra: members.slice(0, 20).map((t) => t.title).join(' '),
+      dot: g.color,
+      groupId: g.id,
+      rank: Math.min(...members.map((t) => t.rank), 99),
+    };
+  });
   state.openUrls = new Set(tabs.map((t) => normUrl(t.url)));
   state.commands = COMMANDS.map((c) => ({
     kind: 'command',
@@ -248,10 +281,26 @@ async function loadBookmarks() {
       return;
     }
     const next = depth >= 2 && n.title ? [...path, n.title] : path;
+    const before = out.length;
     for (const c of n.children || []) walk(c, next, depth + 1);
+    const links = out.length - before; // links in this folder and its subfolders
+    // Your own folders (not the bookmarks bar itself) can be opened as a tab group.
+    if (depth >= 2 && n.title && links > 0) {
+      folders.push({
+        kind: 'folder',
+        key: `folder:${n.id}`,
+        title: n.title,
+        sub: `${path.length ? `${path.join(' / ')}  ·  ` : ''}${links} link${links === 1 ? '' : 's'}`,
+        extra: path.join(' / '),
+        glyph: 'folder',
+        folderId: n.id,
+      });
+    }
   };
+  const folders = [];
   walk(root, [], 0);
   state.bookmarks = out;
+  state.folders = folders;
   state.bookmarkUrls = new Set(out.map((b) => normUrl(b.url)));
 }
 
@@ -338,15 +387,16 @@ function searchHistory() {
 
 function pool(scope) {
   switch (scope) {
-    case 'tab': return state.tabs;
-    case 'bookmark': return state.bookmarks;
+    case 'tab': return [...state.tabs, ...state.groups];
+    case 'bookmark': return [...state.bookmarks, ...state.folders];
     case 'history': return state.history;
     case 'command': return state.commands;
     default: {
       // Hide history that duplicates an open tab or a bookmark.
       const hist = state.history.filter(
         (h) => !state.openUrls.has(normUrl(h.url)) && !state.bookmarkUrls.has(normUrl(h.url)));
-      return [...state.tabs, ...state.commands, ...state.bookmarks, ...state.closed.filter((c) => c.url), ...hist];
+      return [...state.tabs, ...state.groups, ...state.commands, ...state.bookmarks, ...state.folders,
+        ...state.closed.filter((c) => c.url), ...hist];
     }
   }
 }
@@ -354,6 +404,7 @@ function pool(scope) {
 function boost(item) {
   let b = KIND[item.kind].boost;
   if (item.kind === 'tab') b += item.current ? -40 : -Math.min(item.rank, 20) * 0.4;
+  if (item.kind === 'group') b -= Math.min(item.rank, 20) * 0.4;
   if (item.kind === 'history') {
     b += Math.min(item.visits, 30) * 0.4;
     const days = (Date.now() - item.last) / 86400000;
@@ -404,7 +455,7 @@ function compute() {
   if (scope === 'all') {
     // Grouped by type in a fixed order; each group ranked by score and capped.
     for (const g of GROUPS) {
-      const items = scored.filter((s) => s.kind === g.kind);
+      const items = scored.filter((s) => g.kinds.includes(s.kind));
       if (!items.length) continue;
       out.push({ header: g.label, more: items.length - g.cap }, ...items.slice(0, g.cap));
     }
@@ -426,11 +477,12 @@ function compute() {
 }
 
 const GROUPS = [
-  { kind: 'tab', label: 'Tabs', cap: 6 },
-  { kind: 'bookmark', label: 'Bookmarks', cap: 5 },
-  { kind: 'command', label: 'Commands', cap: 4 },
-  { kind: 'history', label: 'History', cap: 5 },
-  { kind: 'closed', label: 'Recently Closed', cap: 3 },
+  { kinds: ['tab'], label: 'Tabs', cap: 6 },
+  { kinds: ['group'], label: 'Tab Groups', cap: 3 },
+  { kinds: ['bookmark', 'folder'], label: 'Bookmarks', cap: 5 },
+  { kinds: ['command'], label: 'Commands', cap: 4 },
+  { kinds: ['history'], label: 'History', cap: 5 },
+  { kinds: ['closed'], label: 'Recently Closed', cap: 3 },
 ];
 
 // ---------- rendering ----------
@@ -465,6 +517,8 @@ function rowEl(item, i) {
     img.decoding = 'async';
     img.onerror = () => img.replaceWith(icon('globe'));
     ico.append(img);
+  } else if (item.dot) {
+    ico.append(groupDot(item.dot, 'lg'));
   } else {
     ico.append(icon(item.glyph));
   }
@@ -478,6 +532,7 @@ function rowEl(item, i) {
   if (item.kind === 'tab') {
     const t = item.tab;
     if (item.current) meta.append(el('span', { class: 'badge' }, 'Current'));
+    if (item.group) meta.append(el('span', { class: 'badge group' }, groupDot(item.group.color), item.group.title || 'Group'));
     if (t.pinned) meta.append(el('span', { class: 'badge', title: 'Pinned' }, icon('pin')));
     if (t.mutedInfo?.muted) meta.append(el('span', { class: 'badge', title: 'Muted' }, icon('muted')));
     else if (t.audible) meta.append(el('span', { class: 'badge', title: 'Playing audio' }, icon('volume')));
@@ -622,6 +677,12 @@ async function run(item, d = 'default') {
         break;
       case 'closed':
         await send({ type: 'restore', sessionId: item.sessionId });
+        break;
+      case 'group':
+        await send({ type: 'activate-group', groupId: item.groupId });
+        break;
+      case 'folder':
+        await send({ type: 'open-folder', folderId: item.folderId });
         break;
       case 'search':
         await send({ type: 'search', text: item.query, disposition: d });
