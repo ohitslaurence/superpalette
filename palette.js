@@ -1,4 +1,4 @@
-// Palette — UI. Runs as an extension page, either inside an overlay iframe or a popup window.
+// SuperPalette — UI. Runs as an extension page, either inside an overlay iframe or a popup window.
 
 const params = new URLSearchParams(location.search);
 const MODE = params.get('mode') === 'window' ? 'window' : 'overlay';
@@ -59,7 +59,7 @@ const COMMANDS = [
   { id: 'open-bookmarks', title: 'Open Bookmark Manager', icon: 'bookmark', url: 'chrome://bookmarks' },
   { id: 'open-extensions', title: 'Open Extensions', icon: 'puzzle', url: 'chrome://extensions', keys: 'addons plugins' },
   { id: 'open-settings', title: 'Open Settings', icon: 'settings', url: 'chrome://settings', keys: 'preferences' },
-  { id: 'open-shortcuts', title: 'Change Palette Shortcut', icon: 'keyboard', url: 'chrome://extensions/shortcuts', keys: 'keyboard hotkey keybinding' },
+  { id: 'open-shortcuts', title: 'Change SuperPalette Shortcut', icon: 'keyboard', url: 'chrome://extensions/shortcuts', keys: 'keyboard hotkey keybinding' },
 ];
 
 const ICONS = {

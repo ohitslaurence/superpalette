@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "Palette",
+  "name": "SuperPalette",
   "version": "1.0.0",
-  "description": "A fast, keyboard-first command palette for tabs, bookmarks, history and browser commands.",
+  "description": "Superhuman-style, keyboard-first command palette for tabs, bookmarks, history and browser commands.",
   "minimum_chrome_version": "121",
   "permissions": [
     "activeTab",
@@ -20,7 +20,7 @@
     "service_worker": "background.js"
   },
   "action": {
-    "default_title": "Open Palette",
+    "default_title": "Open SuperPalette",
     "default_icon": {
       "16": "icons/icon16.png",
       "32": "icons/icon32.png"

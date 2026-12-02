@@ -1,6 +1,8 @@
-# Palette
+# SuperPalette
 
 Keyboard-first command palette for Helium (works in any Chromium browser). No build step, no deps.
+
+Inspired by [Superhuman](https://superhuman.com): everything one keystroke away. ⌘K to jump anywhere, ⇧3 to close a tab like archiving an email.
 
 ## Install
 
@@ -9,7 +11,7 @@ Keyboard-first command palette for Helium (works in any Chromium browser). No bu
 3. **Load unpacked** → select this folder
 4. Press **⌘K** (Ctrl+Shift+K on Windows/Linux), or click the toolbar icon
 
-Change the shortcut at `chrome://extensions/shortcuts` (or run the "Change Palette Shortcut" command).
+Change the shortcut at `chrome://extensions/shortcuts` (or run the "Change SuperPalette Shortcut" command).
 
 ## Use
 
@@ -44,7 +46,7 @@ Typing a domain (`github.com`) offers "Open URL"; anything else falls back to a 
 
 ```sh
 npm test            # e2e: headless Helium + the extension, ~30s (BROWSER_BIN to override)
-npm run build       # dist/palette-<version>.zip
+npm run build       # dist/superpalette-<version>.zip
 EXT_DIR=dir npm test  # run the tests against an unzipped build
 ```
 

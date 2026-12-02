@@ -1,4 +1,4 @@
-// Palette — background service worker.
+// SuperPalette — background service worker.
 // Opens the palette (overlay iframe, or popup window on restricted pages) and runs actions.
 
 const POPUP_W = 680;
