@@ -1,0 +1,57 @@
+{
+  "manifest_version": 3,
+  "name": "Palette",
+  "version": "0.1.0",
+  "description": "A fast, keyboard-first command palette for tabs, bookmarks, history and browser commands.",
+  "minimum_chrome_version": "121",
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "tabs",
+    "bookmarks",
+    "history",
+    "sessions",
+    "search",
+    "favicon"
+  ],
+  "host_permissions": ["<all_urls>"],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_title": "Open Palette",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png"
+    }
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "commands": {
+    "open-palette": {
+      "description": "Open the command palette",
+      "suggested_key": {
+        "default": "Ctrl+Shift+K",
+        "mac": "Command+K"
+      }
+    }
+  },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["hotkeys.js"],
+      "run_at": "document_start",
+      "all_frames": true
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": ["palette.html"],
+      "matches": ["<all_urls>"]
+    }
+  ]
+}

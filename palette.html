@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Palette</title>
+  <link rel="stylesheet" href="palette.css">
+</head>
+<body>
+  <div class="panel" role="dialog" aria-label="Command palette">
+    <div class="search">
+      <svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input id="q" type="text" autofocus spellcheck="false" autocomplete="off"
+             aria-controls="list" aria-autocomplete="list" placeholder="Search tabs, bookmarks, history…">
+    </div>
+    <div class="scopes" id="scopes" role="tablist"></div>
+    <div class="list" id="list" role="listbox"></div>
+    <div class="footer" id="footer"></div>
+  </div>
+  <script src="palette.js"></script>
+</body>
+</html>
