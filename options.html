@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SuperPalette Settings</title>
+  <link rel="icon" href="icons/icon32.png">
+  <link rel="stylesheet" href="options.css">
+</head>
+<body>
+  <main>
+    <header class="top">
+      <img src="icons/icon48.png" alt="" width="36" height="36">
+      <div>
+        <h1>SuperPalette</h1>
+        <p class="muted">Settings</p>
+      </div>
+      <span id="status" class="status" role="status"></span>
+    </header>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>Tab groups</h2>
+        <p class="muted">Tabs whose address matches a rule move into that rule's group as you browse,
+          one group per window. Groups you make yourself are never touched.</p>
+      </div>
+
+      <label class="toggle-row">
+        <span><strong>Group tabs automatically</strong>
+          <span class="muted">Sort tabs into groups as they open or navigate.</span></span>
+        <input type="checkbox" class="switch" id="autoGroup">
+      </label>
+      <label class="toggle-row">
+        <span><strong>Take tabs out when they stop matching</strong>
+          <span class="muted">A tab leaves a rule's group when you navigate it elsewhere.</span></span>
+        <input type="checkbox" class="switch" id="ungroupOnLeave">
+      </label>
+
+      <div class="subhead">
+        <h3>Rules</h3>
+        <details class="help">
+          <summary>Pattern syntax</summary>
+          <p>One pattern per line, without <code>https://</code>. <code>*</code> matches one part of the
+            path (or of a host name), <code>**</code> matches anything. A pattern also covers everything
+            below it, so <code>github.com/*/*/actions</code> matches
+            <code>github.com/acme/web/actions/runs/42</code>. First matching rule wins.</p>
+        </details>
+      </div>
+
+      <div id="rules" class="rules"></div>
+
+      <div class="add-row">
+        <button type="button" class="btn" id="addRule">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add rule
+        </button>
+        <span id="presets" class="presets"></span>
+      </div>
+
+      <div class="tester">
+        <input type="url" id="testUrl" placeholder="Paste a URL to see which rule it matches" spellcheck="false" autocomplete="off">
+        <span id="testResult" class="test-result"></span>
+      </div>
+
+      <div class="apply-row">
+        <button type="button" class="btn" id="groupNow">Group open tabs now</button>
+        <span id="groupResult" class="muted"></span>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>Keyboard</h2>
+      </div>
+      <div class="toggle-row">
+        <span><strong>Open SuperPalette</strong>
+          <span class="muted">Set by the browser, shared with other extensions.</span></span>
+        <span class="shortcut"><span id="shortcut" class="keys"></span>
+          <button type="button" class="btn" id="changeShortcut">Change</button></span>
+      </div>
+      <label class="toggle-row">
+        <span><strong><kbd>⇧</kbd><kbd>3</kbd> closes the current tab on any page</strong>
+          <span class="muted">Ignored while typing, and on sites that use <code>#</code> themselves.</span></span>
+        <input type="checkbox" class="switch" id="globalCloseKey">
+      </label>
+    </section>
+
+    <footer class="muted">
+      <span id="version"></span> ·
+      <a href="https://github.com/ohitslaurence/superpalette" target="_blank" rel="noopener">GitHub</a>
+    </footer>
+  </main>
+
+  <template id="ruleTpl">
+    <div class="rule">
+      <div class="rule-head">
+        <span class="rule-dot dot"></span>
+        <input class="rule-name" type="text" placeholder="Group name" spellcheck="false" maxlength="40">
+        <span class="rule-count muted"></span>
+        <input type="checkbox" class="switch rule-enabled" title="Enabled">
+        <button type="button" class="icon-btn rule-delete" title="Delete rule">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg>
+        </button>
+      </div>
+      <textarea class="rule-patterns" rows="2" spellcheck="false" placeholder="github.com/*/*/actions"></textarea>
+      <div class="swatches" role="radiogroup" aria-label="Group colour"></div>
+    </div>
+  </template>
+
+  <script src="settings.js"></script>
+  <script src="options.js"></script>
+</body>
+</html>
