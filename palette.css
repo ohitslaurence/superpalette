@@ -203,6 +203,12 @@ html, body {
 }
 .meta svg { width: 13px; height: 13px; }
 .meta .badge { display: inline-flex; align-items: center; gap: 4px; }
+.meta .badge.group { gap: 6px; color: var(--muted); max-width: 140px; overflow: hidden; white-space: nowrap; }
+.row.sel .badge.group { display: none; }
+
+/* Tab group colour dot (colour set inline as --dot). */
+.dot { width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--dot); }
+.dot.lg { width: 11px; height: 11px; box-shadow: 0 0 0 3px color-mix(in srgb, var(--dot) 22%, transparent); }
 .meta .act { display: none; color: var(--muted); align-items: center; gap: 6px; }
 .row.sel .tag { display: none; }
 .row.sel .act { display: inline-flex; }

@@ -244,6 +244,97 @@ test('reopening starts at the final panel height (no jump)', async () => {
   await key(p, KEYS.esc);
 });
 
+// ---------- tab groups ----------
+
+const setSettings = (v) => sw.ev(`chrome.storage.sync.set({settings:${JSON.stringify(v)}}).then(()=>1)`);
+const RULES = [
+  { id: 'a', name: 'Actions', color: 'purple', patterns: ['127.0.0.1:*/*/*/actions'], enabled: true },
+  { id: 'p', name: 'PRs', color: 'green', patterns: ['127.0.0.1:*/*/*/pull'], enabled: true },
+];
+const groupOf = (path) => sw.ev(`(async()=>{const [t]=await chrome.tabs.query({url:${JSON.stringify(url(path))}});
+  if(!t||t.groupId<0)return null;return (await chrome.tabGroups.get(t.groupId)).title})()`);
+const inGroup = async (path, title) => (await waitFor(async () => (await groupOf(path)) === title)) ? title : await groupOf(path);
+const groupTitles = () => sw.ev(`chrome.tabGroups.query({}).then(g=>g.map(x=>x.title).sort())`);
+const navigate = (from, to) => sw.ev(`chrome.tabs.query({url:${JSON.stringify(url(from))}}).then(([t])=>chrome.tabs.update(t.id,{url:${JSON.stringify(url(to))}})).then(()=>1)`);
+
+test('tabs move into rule groups as they navigate; manual groups are left alone', async () => {
+  await setSettings({ rules: RULES });
+  await resetTabs();
+  // Opened together: must share one group, not race into two.
+  await sw.ev(`Promise.all(${JSON.stringify([url('/acme/web/actions/runs/1'), url('/acme/api/actions')])}.map(u=>chrome.tabs.create({url:u,active:false}))).then(()=>1)`);
+  assert.equal(await inGroup('/acme/web/actions/runs/1', 'Actions'), 'Actions');
+  assert.equal(await inGroup('/acme/api/actions', 'Actions'), 'Actions');
+  assert.deepEqual(await groupTitles(), ['Actions']);
+
+  await navigate('/acme/web/actions/runs/1', '/acme/web/pull/7');
+  assert.equal(await inGroup('/acme/web/pull/7', 'PRs'), 'PRs');
+  await navigate('/acme/web/pull/7', '/elsewhere');
+  assert.equal(await inGroup('/elsewhere', null), null, 'should leave the PRs group');
+
+  // A group you made yourself keeps its tabs.
+  await sw.ev(`chrome.tabs.query({url:${JSON.stringify(url('/elsewhere'))}}).then(async([t])=>{const g=await chrome.tabs.group({tabIds:t.id});await chrome.tabGroups.update(g,{title:'Mine'});return 1})`);
+  await navigate('/elsewhere', '/acme/web/actions');
+  await sleep(400);
+  assert.equal(await groupOf('/acme/web/actions'), 'Mine');
+});
+
+test('palette lists tab groups, and a group name finds its tabs', async () => {
+  // Groups from the previous test are still open.
+  await activate('/alpha');
+  const p = await page('/alpha');
+  const { pal } = await openPalette('/alpha');
+  await pal.ev(`(()=>{const q=document.getElementById('q');q.value='actions';q.dispatchEvent(new Event('input'))})()`);
+  const sections = await pal.ev(`[...document.querySelectorAll('.section')].map(s=>s.firstChild.textContent)`);
+  assert.ok(sections.includes('Tab Groups'), sections.join(','));
+  const kinds = await pal.ev(`state.results.map(r=>r.kind+':'+(r.group?.title||r.title))`);
+  assert.ok(kinds.includes('group:Actions'), kinds.join(' | '));
+  assert.ok(kinds.some((k) => k === 'tab:Actions'), 'tabs in the Actions group should match by group name');
+  await key(p, KEYS.esc); await key(p, KEYS.esc);
+  await setSettings({});
+  await resetTabs();
+});
+
+test('a bookmark folder opens as one tab group', async () => {
+  await resetTabs();
+  await sw.ev(`(async()=>{const f=await chrome.bookmarks.create({parentId:'1',title:'Deploys'});
+    for (const p of ['/d/one','/d/two']) await chrome.bookmarks.create({parentId:f.id,title:'Deploy '+p,url:'${ORIGIN}'+p});return 1})()`);
+  const { pal } = await openPalette('/alpha');
+  await pal.ev(`(()=>{const q=document.getElementById('q');q.value='deploys';q.dispatchEvent(new Event('input'))})()`);
+  await waitFor(() => pal.ev(`state.results.some(r=>r.kind==='folder')`));
+  await pal.ev(`run(state.results.find(r=>r.kind==='folder')).then(()=>1)`);
+  assert.equal(await inGroup('/d/one', 'Deploys'), 'Deploys');
+  assert.equal(await inGroup('/d/two', 'Deploys'), 'Deploys');
+  await resetTabs();
+});
+
+test('settings page: presets add rules, URL tester, ⇧3 toggle', async () => {
+  await setSettings({});
+  await resetTabs();
+  await sw.ev(`chrome.runtime.openOptionsPage().then(()=>1)`);
+  const t = await waitFor(async () => (await targets()).find((t) => t.url.endsWith('/options.html')));
+  assert.ok(t, 'settings page did not open');
+  const o = await connect(t);
+  await waitFor(() => o.ev(`document.querySelectorAll('#presets button').length===3`));
+  await o.ev(`[...document.querySelectorAll('#presets button')].find(b=>b.textContent.includes('Actions')).click()`);
+  const stored = await waitFor(() => sw.ev(`chrome.storage.sync.get('settings').then(v=>v.settings?.rules?.map(r=>r.name).join(','))`));
+  assert.equal(stored, 'Actions');
+  await o.ev(`(()=>{const i=document.getElementById('testUrl');i.value='github.com/acme/web/actions/runs/9';i.dispatchEvent(new Event('input'))})()`);
+  assert.match(await o.ev(`document.getElementById('testResult').textContent`), /Actions/);
+  await o.ev(`(()=>{const i=document.getElementById('testUrl');i.value='github.com/acme/web/actions-old';i.dispatchEvent(new Event('input'))})()`);
+  assert.match(await o.ev(`document.getElementById('testResult').textContent`), /No rule/);
+
+  await o.ev(`document.getElementById('globalCloseKey').click()`);
+  assert.ok(await waitFor(() => sw.ev(`chrome.storage.sync.get('settings').then(v=>v.settings?.globalCloseKey===false)`)));
+  o.close();
+  await resetTabs();
+  const p = await page('/alpha');
+  await sleep(200);
+  await key(p, KEYS.shift3);
+  await sleep(500);
+  assert.ok((await tabUrls()).some((u) => u.endsWith('/alpha')), '⇧3 should do nothing when turned off');
+  await setSettings({});
+});
+
 test('performance: warm open renders within 150ms, keystroke re-rank within 16ms', async () => {
   await resetTabs();
   await sw.ev(`(async()=>{const P=[];for(let i=0;i<1500;i++)P.push(chrome.history.addUrl({url:'https://site'+(i%200)+'.test/p/'+i}));await Promise.all(P);

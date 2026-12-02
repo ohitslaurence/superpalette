@@ -1,5 +1,8 @@
 // SuperPalette — background service worker.
-// Opens the palette (overlay iframe, or popup window on restricted pages) and runs actions.
+// Opens the palette (overlay iframe, or popup window on restricted pages), runs actions and
+// sorts tabs into tab groups by rule.
+
+importScripts('settings.js');
 
 const POPUP_W = 680;
 const POPUP_H = 520;
@@ -174,6 +177,10 @@ async function handle(msg) {
       return chrome.sessions.restore(msg.sessionId);
     case 'search':
       return search(msg.text, msg.disposition, ctx);
+    case 'activate-group':
+      return activateGroup(msg.groupId);
+    case 'open-folder':
+      return openFolderAsGroup(msg.folderId, ctx);
     case 'command':
       return COMMANDS[msg.id]?.(ctx);
   }
@@ -248,6 +255,9 @@ const COMMANDS = {
   'go-back': ({ tab }) => chrome.tabs.goBack(tab),
   'go-forward': ({ tab }) => chrome.tabs.goForward(tab),
   'move-to-new-window': ({ tab }) => chrome.windows.create({ tabId: tab }),
+  'ungroup-tab': ({ tab }) => chrome.tabs.ungroup(tab),
+  'group-tabs-now': () => groupAllTabs(),
+  'extension-settings': () => chrome.runtime.openOptionsPage(),
 
   async 'toggle-pin'({ tab }) {
     const t = await chrome.tabs.get(tab);
@@ -291,3 +301,106 @@ const COMMANDS = {
     }
   },
 };
+
+// ---------- Tab groups ----------
+// Rules (settings page) map URL patterns to a named group. As a tab navigates, it moves into its
+// rule's group in the same window (created on demand). Groups the user made themselves are left
+// alone: a tab is only moved out of a group whose title is a rule name.
+
+let settings = SP.DEFAULTS;
+let matchRule = () => null;
+const ready = SP.load().then(useSettings, () => {});
+function useSettings(s) {
+  settings = s;
+  matchRule = SP.matcher(s.rules);
+}
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === 'sync' && changes.settings) useSettings({ ...SP.DEFAULTS, ...changes.settings.newValue });
+});
+
+// Serialise group edits so tabs opened together don't each create their own group.
+let chain = Promise.resolve();
+const serial = (fn) => (chain = chain.then(fn).catch((err) => console.warn('[palette] group:', err?.message || err)));
+
+chrome.tabs.onUpdated.addListener((tabId, info) => {
+  if (info.url) serial(() => autoGroup(tabId));
+});
+
+const isRuleGroup = (g) => SP.activeRules(settings.rules).some((r) => r.name === g.title);
+
+// Tab edits fail while the user is dragging a tab; retry briefly.
+async function retry(fn) {
+  for (let i = 0; ; i++) {
+    try { return await fn(); } catch (err) {
+      if (i >= 5 || !/dragging|cannot be edited/i.test(err?.message)) throw err;
+      await new Promise((r) => setTimeout(r, 150));
+    }
+  }
+}
+
+async function autoGroup(tabId, force = false) {
+  await ready;
+  if (!settings.autoGroup && !force) return false;
+  const tab = await chrome.tabs.get(tabId).catch(() => null);
+  if (!tab || tab.pinned) return false;
+  const win = await chrome.windows.get(tab.windowId).catch(() => null);
+  if (win?.type !== 'normal') return false;
+
+  const rule = matchRule(tab.url || tab.pendingUrl);
+  const current = tab.groupId > -1 ? await chrome.tabGroups.get(tab.groupId).catch(() => null) : null;
+  if (!rule) {
+    if (current && isRuleGroup(current) && settings.ungroupOnLeave) await retry(() => chrome.tabs.ungroup(tab.id));
+    return false;
+  }
+  if (current?.title === rule.name) return false;
+  if (current && !isRuleGroup(current)) return false; // the user's own group
+  await addToGroup([tab.id], tab.windowId, rule.name, rule.color);
+  return true;
+}
+
+async function addToGroup(tabIds, windowId, title, color) {
+  const groups = await chrome.tabGroups.query({ windowId });
+  const existing = groups.find((g) => g.title === title);
+  if (existing) return retry(() => chrome.tabs.group({ groupId: existing.id, tabIds }));
+  const groupId = await retry(() => chrome.tabs.group({ tabIds, createProperties: { windowId } }));
+  await chrome.tabGroups.update(groupId, { title, color: color in SP.COLORS ? color : 'grey' });
+  return groupId;
+}
+
+function groupAllTabs() {
+  return serial(async () => {
+    const tabs = await chrome.tabs.query({ windowType: 'normal' });
+    let moved = 0;
+    for (const t of tabs) if (await autoGroup(t.id, true)) moved++;
+    return moved;
+  });
+}
+
+async function activateGroup(groupId) {
+  const group = await chrome.tabGroups.get(groupId);
+  if (group.collapsed) await chrome.tabGroups.update(groupId, { collapsed: false });
+  const tabs = await chrome.tabs.query({ groupId });
+  tabs.sort((a, b) => (b.lastAccessed || 0) - (a.lastAccessed || 0));
+  if (tabs[0]) await activate(tabs[0].id, group.windowId);
+}
+
+// Open every link in a bookmark folder (and its subfolders) as one tab group.
+async function openFolderAsGroup(folderId, ctx) {
+  const [node] = await chrome.bookmarks.getSubTree(folderId);
+  const urls = [];
+  const walk = (n) => {
+    if (n.url && !n.url.startsWith('javascript:')) urls.push(n.url);
+    (n.children || []).forEach(walk);
+  };
+  walk(node);
+  if (!urls.length) return 0;
+  const origin = await getTab(ctx.tab);
+  const windowId = origin?.windowId ?? ctx.win;
+  const tabs = [];
+  for (const url of urls) tabs.push(await chrome.tabs.create({ url, windowId, active: false }));
+  const rule = SP.activeRules(settings.rules).find((r) => r.name === node.title);
+  // Keep the opened links together even if some match other rules.
+  await serial(() => addToGroup(tabs.map((t) => t.id), windowId, node.title || 'Bookmarks', rule?.color || 'blue'));
+  await activate(tabs[0].id, windowId);
+  return urls.length;
+}

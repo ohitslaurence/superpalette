@@ -5,6 +5,16 @@
   // Re-injection (extension reload) replaces the old listener, whose runtime is dead.
   window.__paletteHotkeysOff?.();
 
+  // Can be turned off on the settings page.
+  let enabled = true;
+  const readSetting = (settings) => { enabled = settings?.globalCloseKey !== false; };
+  try {
+    chrome.storage.sync.get('settings').then((v) => readSetting(v.settings), () => {});
+    chrome.storage.onChanged.addListener((c, area) => {
+      if (area === 'sync' && c.settings) readSetting(c.settings.newValue);
+    });
+  } catch {}
+
   const isEditable = (el) => {
     for (let n = el; n && n.nodeType === 1; n = n.parentElement) {
       if (n.isContentEditable) return true;
@@ -15,7 +25,7 @@
   };
 
   const onKeyDown = (e) => {
-    if (e.code !== 'Digit3' || !e.shiftKey || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (!enabled || e.code !== 'Digit3' || !e.shiftKey || e.metaKey || e.ctrlKey || e.altKey) return;
     if (e.defaultPrevented || e.repeat || e.isComposing) return;
     if (isEditable(e.composedPath()[0]) || isEditable(document.activeElement)) return;
     e.preventDefault();

@@ -1,6 +1,6 @@
 {
   "name": "superpalette",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Superhuman-style, keyboard-first command palette for Helium and other Chromium browsers.",
   "private": true,
   "license": "MIT",
